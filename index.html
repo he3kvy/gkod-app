@@ -899,23 +899,157 @@ c("Обозначение на чертеже",ul(["Условное: <code>Ø40
 c("Что чаще спрашивают",ul(["Отличие допуска от отклонения.","Что такое квалитет и как он влияет на допуск.","Основное отклонение, как по нему определить вид посадки.","Система отверстия и система вала, почему первая предпочтительнее.","Расчёт Smax, Smin, Nmax и допуска посадки по отклонениям."]))}
 tabs.splice((tabs.findIndex(t=>t[0]=="db")+1)||(tabs.findIndex(t=>t[0]=="tbl")+1)||tabs.length,0,["fit","Допуски и посадки"]);
 const dr15=draw;draw=function(){dr15();const k=(location.hash.slice(1)||"codes").split("/")[0];if(k=="fit"){tab=k;M.innerHTML=wrapPanels(fitView(),"fit")}};
-/* ---------- блок «Допуски»: подбор поля допуска по образцу ISO 286-1 ---------- */
-const TCL=[["d","e","f","g","h","js","k","m","n","p"],["D","E","F","G","H","JS"]],TCG=[5,6,7,8,9,10,11,12,13],TRA=[0.012,0.025,0.05,0.1,0.2,0.4,0.8,1.6,3.2,6.3,12.5,25],TC={part:0,m:0,sel:true,d:"",L:"h",g:7,a:"",b:""};
-function tcCalc(d,L,g){if(!(d>0&&d<=250))return null;const v=devs(L+g,d);if(!v)return null;const t=v[1]-v[0],r=(g<=8?0.05:0.1)*t;let ra=TRA[0];for(const x of TRA)if(x<=r+1e-9)ra=x;return{lo:v[0],hi:v[1],T:t,max:d+v[1]/1000,min:d+v[0]/1000,mid:d+(v[0]+v[1])/2000,ra}}
-function tcFind(d,part,hi,lo){const o=[];if(!(d>0)||isNaN(hi)||isNaN(lo))return o;for(const L of TCL[part])for(const g of TCG){const v=devs(L+g,d);if(v&&Math.abs(v[1]-hi)<=0.51&&Math.abs(v[0]-lo)<=0.51)o.push([L,g])}return o}
-function tcNum(s){return parseFloat(String(s).replace(",","."))}
-function tcDraw(){if(tab=="tolc"){M.innerHTML=tcView();tcUpd()}}
-function tcSet(k,v){TC[k]=v;if(k=="part"){TC.L=TC.part?TC.L.toUpperCase():TC.L.toLowerCase();if(!TCL[TC.part].includes(TC.L))TC.L=TC.part?"H":"h"}if(k=="m")TC.sel=v==0;tcDraw()}
-function tcPick(L,g){TC.L=L;TC.g=g;TC.sel=true;TC.m=0;tcDraw()}
-function tcIn(k,v){TC[k]=v;tcUpd()}
-function tcVar(){if(TC.m==0)return"";const d=tcNum(TC.d),a=tcNum(TC.a),b=tcNum(TC.b);if(!(d>0)||isNaN(a)||isNaN(b))return'<span class="mu">Введите размер и два значения.</span>';const hi=TC.m==1?a*1000:(a-d)*1000,lo=TC.m==1?b*1000:(b-d)*1000,r=tcFind(d,TC.part,hi,lo);return r.length?r.map(x=>`<button class="b" onclick="tcPick('${x[0]}',${x[1]})">${x[0]}${x[1]}</button>`).join(" "):'<span class="mu">Стандартного поля допуска с такими значениями нет (проверьте размер, до 250 мм).</span>'}
-function tcUpd(){const d=tcNum(TC.d),r=TC.sel?tcCalc(d,TC.L,TC.g):null,S=(i,t)=>{const e=document.getElementById(i);if(e)e.innerHTML=t},f=x=>fm(x,3),p=x=>(x>0?"+":"")+fm(x,1);S("tc_max",r?f(r.max):"_ _ _ _");S("tc_mid",r?fm(r.mid,4):"_ _ _ _");S("tc_min",r?f(r.min):"_ _ _ _");S("tc_ra",r?"≤ "+r.ra:"");S("tc_in",r?`Ø${esc(TC.d)} ${TC.L}${TC.g}: ${TC.part?"ES":"es"} ${p(r.hi)} / ${TC.part?"EI":"ei"} ${p(r.lo)} мкм, допуск ${fm(r.T,1)} мкм`:(TC.sel&&TC.d?"Введите размер от 0 до 250 мм":""));S("tc_var",tcVar())}
-function tcView(){const B=(on,fn,t,x)=>`<button class="b${on?" on":""}" onclick="${fn}" ${x||""}>${t}</button>`,W='style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px"',E=TC.part?["ES","EI"]:["es","ei"],mm=["","по отклонениям","по предельным размерам"];
-return`<div class="c" style="cursor:auto"><b>Значение размера, мм</b><table><tr><td>МАКС</td><td><b id="tc_max"></b></td></tr><tr><td>СРЕДНЕЕ</td><td><b id="tc_mid"></b></td></tr><tr><td>МИН</td><td><b id="tc_min"></b></td></tr><tr><td>Ra (рекомендуемая)</td><td><b id="tc_ra"></b> мкм</td></tr></table><p class="mu" id="tc_in"></p></div>
-<div class="c" style="cursor:auto"><div ${W}>${B(1,"","ISO 286-1")}${B(0,"","ASME B4.1",'disabled')}</div><p><label>Номинальный размер, мм <input id="tc_d" type="number" inputmode="decimal" step="any" value="${esc(TC.d)}" oninput="tcIn('d',this.value)" style="width:110px"></label></p><p class="mu">Деталь:</p><div ${W}>${B(TC.part==0,"tcSet('part',0)","Вал")}${B(TC.part==1,"tcSet('part',1)","Отверстие")}</div><p class="mu">Подбор:</p><div ${W}>${B(TC.m==0,"tcSet('m',0)","по классу")}${B(TC.m==1,"tcSet('m',1)","по отклонениям")}${B(TC.m==2,"tcSet('m',2)","по размерам")}</div>`+
-(TC.m==0?`<p class="mu">Основное отклонение:</p><div ${W}>${TCL[TC.part].map(l=>B(TC.L==l,`tcPick('${l}',${TC.g})`,l)).join("")}</div><p class="mu">Квалитет:</p><div ${W}>${TCG.map(g=>B(TC.g==g,`tcPick('${TC.L}',${g})`,g)).join("")}</div>`:`<p class="mu">${mm[TC.m]}:</p><p><label>${TC.m==1?"верхнее ("+E[0]+")":"максимальный"} <input id="tc_a" type="number" inputmode="decimal" step="any" value="${esc(TC.a)}" oninput="tcIn('a',this.value)" style="width:100px"></label> <label>${TC.m==1?"нижнее ("+E[1]+")":"минимальный"} <input id="tc_b" type="number" inputmode="decimal" step="any" value="${esc(TC.b)}" oninput="tcIn('b',this.value)" style="width:100px"></label> мм</p><p class="mu">Варианты:</p><div id="tc_var"></div>`)+`<p class="mu">Данные: размеры до 250 мм, квалитеты 5–13. Для отверстий доступны D, E, F, G, H, JS. Ra ориентировочно 0,05·T (до IT8) и 0,1·T (грубее), по ряду стандартных значений.</p></div>`}
+
+/* ---------- блок «Допуски»: калькулятор пользователя (ISO 286-1 / ГОСТ 25347), встроен в приложение ---------- */
+const TX=(()=>{
+const L=(e,n,f,o)=>{if(e&&e.addEventListener)e.addEventListener(n,f,o)};
+const RANGES = [3, 6, 10, 18, 30, 50, 80, 120, 180, 250, 315, 400, 500];
+const IT_LIST = ['01', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18'];
+const IT_TABLE = {
+  '01': [0.3, 0.4, 0.4, 0.5, 0.6, 0.6, 0.8, 1, 1.2, 2, 2.5, 3, 4],
+  '0':  [0.5, 0.6, 0.6, 0.8, 1, 1, 1.2, 1.5, 2, 3, 4, 5, 6],
+  '1':  [0.8, 1, 1, 1.2, 1.5, 1.5, 2, 2.5, 3.5, 4.5, 6, 7, 8],
+  '2':  [1.2, 1.5, 1.5, 2, 2.5, 2.5, 3, 4, 5, 7, 8, 9, 10],
+  '3':  [2, 2.5, 2.5, 3, 4, 4, 5, 6, 8, 10, 12, 13, 15],
+  '4':  [3, 4, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20],
+  '5':  [4, 5, 6, 8, 9, 11, 13, 15, 18, 20, 23, 25, 27],
+  '6':  [6, 8, 9, 11, 13, 16, 19, 22, 25, 29, 32, 36, 40],
+  '7':  [10, 12, 15, 18, 21, 25, 30, 35, 40, 46, 52, 57, 63],
+  '8':  [14, 18, 22, 27, 33, 39, 46, 54, 63, 72, 81, 89, 97],
+  '9':  [25, 30, 36, 43, 52, 62, 74, 87, 100, 115, 130, 140, 155],
+  '10': [40, 48, 58, 70, 84, 100, 120, 140, 160, 185, 210, 230, 250],
+  '11': [60, 75, 90, 110, 130, 160, 190, 220, 250, 290, 320, 360, 400],
+  '12': [100, 120, 150, 180, 210, 250, 300, 350, 400, 460, 520, 570, 630],
+  '13': [140, 180, 220, 270, 330, 390, 460, 540, 630, 720, 810, 890, 970],
+  '14': [250, 300, 360, 430, 520, 620, 740, 870, 1000, 1150, 1300, 1400, 1550],
+  '15': [400, 480, 580, 700, 840, 1000, 1200, 1400, 1600, 1850, 2100, 2300, 2500],
+  '16': [600, 750, 900, 1100, 1300, 1600, 1900, 2200, 2500, 2900, 3200, 3600, 4000],
+  '17': [1000, 1200, 1500, 1800, 2100, 2500, 3000, 3500, 4000, 4600, 5200, 5700, 6300],
+  '18': [1400, 1800, 2200, 2700, 3300, 3900, 4600, 5400, 6300, 7200, 8100, 8900, 9700]
+};
+
+const DEVS = ['a', 'b', 'c', 'cd', 'd', 'e', 'ef', 'f', 'fg', 'g', 'h', 'js', 'j', 'k', 'm', 'n', 'p', 'r', 's', 't', 'u', 'v', 'x', 'y', 'z', 'za', 'zb', 'zc'];
+const RA_MAP = {
+  '01': '0.025–0.05', '0': '0.05', '1': '0.05–0.1', '2': '0.1', '3': '0.1–0.2',
+  '4': '0.2–0.4', '5': '0.4–0.8', '6': '0.8–1.6', '7': '1.6–3.2', '8': '3.2–6.3',
+  '9': '6.3', '10': '6.3–12.5', '11': '12.5', '12': '12.5–25', '13': '25',
+  '14': '25–50', '15': '50', '16': '50–100', '17': '100', '18': '100+'
+};
+
+function rangeIdx(d) {
+  for (let i = 0; i < RANGES.length; i++) {
+    if (d <= RANGES[i]) return i;
+  }
+  return -1;
+}
+
+function dGeo(idx) {
+  const lo = idx === 0 ? 1 : RANGES[idx - 1];
+  const hi = RANGES[idx];
+  return Math.sqrt(lo * hi);
+}
+
+function shaftFundDev(letter, idx, itVal) {
+  const D = dGeo(idx);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  switch (letter) {
+    case 'a': return { type: 'es', val: D <= 120 ? -(265 + 1.3 * D) : -3.5 * D };
+    case 'b': return { type: 'es', val: D <= 160 ? -(140 + 0.85 * D) : -1.8 * D };
+    case 'c': {
+      const table = [-60, -70, -80, -95, -110, -120, -135, -145, -155, -170, -190, -210, -230];
+      if (idx <= 5) return { type: 'es', val: table[idx] };
+      return { type: 'es', val: -(95 + 0.8 * D) };
+    }
+    case 'cd': return { type: 'es', val: -(36 + 0.45 * D) };
+    case 'd': return { type: 'es', val: -16 * Math.pow(D, 0.44) };
+    case 'e': return { type: 'es', val: -11 * Math.pow(D, 0.41) };
+    case 'ef': return { type: 'es', val: -7.5 * Math.pow(D, 0.41) };
+    case 'f': return { type: 'es', val: -5.5 * Math.pow(D, 0.41) };
+    case 'fg': return { type: 'es', val: -3.5 * Math.pow(D, 0.41) };
+    case 'g': return { type: 'es', val: -2.5 * Math.pow(D, 0.34) };
+    case 'h': return { type: 'es', val: 0 };
+    case 'js': return { type: 'sym', val: r1(itVal / 2) };
+    case 'j': return { type: 'sym', val: r1(itVal / 2) };
+    case 'k': return { type: 'ei', val: [0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5][idx] };
+    case 'm': return { type: 'ei', val: [2, 4, 6, 7, 8, 9, 11, 13, 15, 17, 20, 21, 23][idx] };
+    case 'n': return { type: 'ei', val: [4, 8, 10, 12, 15, 17, 20, 23, 27, 31, 34, 37, 40][idx] };
+    case 'p': return { type: 'ei', val: [6, 12, 15, 18, 22, 26, 32, 37, 43, 50, 56, 62, 68][idx] };
+    case 'r': return { type: 'ei', val: Math.sqrt(Math.max(1, 5.6 * Math.pow(D, 0.41) * (1 + 0.4 * Math.pow(D, 0.41)))) + 10 };
+    case 's': return { type: 'ei', val: idx <= 5 ? 0.4 * D + 14 : 0.4 * D + 20 };
+    case 't': return { type: 'ei', val: idx <= 5 ? 0.63 * D + 16 : 0.63 * D + 25 };
+    case 'u': return { type: 'ei', val: D + 18 };
+    case 'v': return { type: 'ei', val: 1.25 * D + 20 };
+    case 'x': return { type: 'ei', val: 1.6 * D + 22 };
+    case 'y': return { type: 'ei', val: 2.0 * D + 24 };
+    case 'z': return { type: 'ei', val: 2.5 * D + 26 };
+    case 'za': return { type: 'ei', val: 3.15 * D + 30 };
+    case 'zb': return { type: 'ei', val: 4.0 * D + 34 };
+    case 'zc': return { type: 'ei', val: 5.0 * D + 40 };
+    default: return { type: 'es', val: 0 };
+  }
+}
+
+function calcTolerance(d, letter, itKey, isHole) {
+  const idx = rangeIdx(d);
+  if (idx < 0 || !IT_TABLE[itKey]) return null;
+  const IT = IT_TABLE[itKey][idx];
+  const fd = shaftFundDev(letter, idx, IT);
+  let es = 0, ei = 0;
+
+  if (fd.type === 'sym') {
+    es = fd.val;
+    ei = -fd.val;
+  } else if (fd.type === 'es') {
+    es = Math.round(fd.val);
+    ei = es - IT;
+  } else {
+    ei = Math.round(fd.val);
+    es = ei + IT;
+  }
+
+  const lt = letter.toLowerCase(), n = parseInt(itKey, 10), prev = IT_LIST[IT_LIST.indexOf(itKey) - 1], dl = prev ? IT - IT_TABLE[prev][idx] : 0;
+  if (isHole && fd.type === 'ei') {
+    /* отверстия K…ZC: ES = −ei + Δ, где Δ = IT(n) − IT(n−1); K выше IT8: ES = 0 */
+    const withDelta = (lt === 'k' || lt === 'm' || lt === 'n') ? n <= 8 : n <= 7;
+    const ES = (lt === 'k' && n > 8) ? 0 : -ei + (withDelta ? dl : 0);
+    return { upper: ES / 1000, lower: (ES - IT) / 1000, IT: IT / 1000 };
+  }
+  if (!isHole && lt === 'k' && !(n >= 4 && n <= 7)) { ei = 0; es = IT; }
+  if (isHole) {
+    return { upper: -ei / 1000, lower: -es / 1000, IT: IT / 1000 };
+  }
+  return { upper: es / 1000, lower: ei / 1000, IT: IT / 1000 };
+}
+const st={std:"ISO",isHole:false,dev:DEVS.indexOf("h"),it:IT_LIST.indexOf("7"),nom:null,nomRaw:"",open:false,up:"",lo:""},ITEM_W=60,car={},$=id=>document.getElementById(id);
+function fmtDev(v){const s=v.toFixed(4).replace(/\.?0+$/,"");if(s==="-0"||s==="0")return"0";return(v>0?"+":"")+s}
+function calc(d,L,it,hole){return calcTolerance(d,L,it,hole)}
+function find(d,u,l,hole){const m=[];if(!(d>0)||isNaN(u)||isNaN(l))return m;for(let di=0;di<DEVS.length;di++)for(let ii=0;ii<IT_LIST.length;ii++){const r=calcTolerance(d,DEVS[di],IT_LIST[ii],hole);if(!r)continue;const e=Math.abs(r.upper-u)+Math.abs(r.lower-l);if(e<=0.03)m.push({di,ii,err:e,label:(hole?DEVS[di].toUpperCase():DEVS[di])+IT_LIST[ii]})}m.sort((a,b)=>a.err-b.err);return m}
+function res(){const T=(i,t)=>{const e=$(i);if(e)e.textContent=t},dr=$("tx_dr"),ih=$("tx_in");if(!st.nom||st.nom<=0||st.nom>500){T("tx_max","— — — —");T("tx_mid","— — — —");T("tx_min","— — — —");T("tx_ra","— мкм");T("tx_in",st.nom>500?"Макс. 500 мм":"");if(dr)dr.innerHTML='<span class="mu">Введите номинальный размер</span>';return}
+T("tx_in",(st.nom/25.4).toFixed(5)+" in");const L=DEVS[st.dev],k=IT_LIST[st.it],r=calcTolerance(st.nom,L,k,st.isHole);if(!r)return;const mx=st.nom+r.upper,mn=st.nom+r.lower;T("tx_max",mx.toFixed(3));T("tx_mid",((mx+mn)/2).toFixed(3));T("tx_min",mn.toFixed(3));T("tx_ra",(RA_MAP[k]||"—")+" мкм");if(dr)dr.innerHTML=`<span class="dm">${st.nom}${st.isHole?L.toUpperCase():L}${k}</span><span class="dd"><span>${fmtDev(r.upper)}</span><span>${fmtDev(r.lower)}</span></span>`}
+function search(){const box=$("tx_sr");if(!box)return;const u=parseFloat(st.up),l=parseFloat(st.lo);if(!st.nom||isNaN(u)||isNaN(l)){box.innerHTML='<span class="mu">Введите номинал и оба отклонения</span>';return}const m=find(st.nom,u,l,st.isHole);if(!m.length){box.innerHTML='<span class="mu">Точных совпадений не найдено</span>';return}box.innerHTML=m.slice(0,14).map(x=>`<button class="b" data-di="${x.di}" data-ii="${x.ii}">${x.label}</button>`).join(" ");box.querySelectorAll("button").forEach(b=>L(b,"click",()=>{car.dev.setIndex(+b.dataset.di);car.it.setIndex(+b.dataset.ii)}))}
+function carousel(vpId,trId,items,init,fmt,onSel){const vp=$(vpId),tr=$(trId);let idx=init,x0=0,x1=0,drag=false;const items_=()=>{tr.innerHTML=items.map((v,i)=>`<div class="ci${i===idx?" on":""}" data-i="${i}">${fmt(v)}</div>`).join("")},pos=o=>{tr.style.transform=`translateX(${vp.clientWidth/2-(idx*ITEM_W+ITEM_W/2)+(o||0)}px)`},set=n=>{idx=Math.max(0,Math.min(items.length-1,n));Array.from(tr.children).forEach((e,i)=>e.classList.toggle("on",i===idx));pos(0);onSel(idx)},end=()=>{if(!drag)return;drag=false;tr.classList.remove("dr");set(idx+Math.round(-(x1-x0)/34))};
+L(tr,"click",e=>{const el=e.target.closest(".ci");if(el)set(+el.dataset.i)});L(vp,"wheel",e=>{e.preventDefault();const d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX;set(idx+(d>0?1:-1))},{passive:false});
+L(vp,"pointerdown",e=>{drag=true;x0=x1=e.clientX;tr.classList.add("dr");if(vp.setPointerCapture)vp.setPointerCapture(e.pointerId)});L(vp,"pointermove",e=>{if(!drag)return;x1=e.clientX;pos(x1-x0)});L(vp,"pointerup",end);L(vp,"pointercancel",end);items_();pos(0);return{refresh(){items_();pos(0)},setIndex:set,pos:()=>pos(0)}}
+function sys(h){st.isHole=h;["tx_sh","tx_fsh"].forEach(i=>{const e=$(i);if(e)e.classList.toggle("on",!h)});["tx_ho","tx_fho"].forEach(i=>{const e=$(i);if(e)e.classList.toggle("on",h)});const u=$("tx_lu"),l=$("tx_ll");if(u)u.textContent=h?"ВЕРХНЕЕ (ES)":"ВЕРХНЕЕ (es)";if(l)l.textContent=h?"НИЖНЕЕ (EI)":"НИЖНЕЕ (ei)";if(car.dev)car.dev.refresh();res();if(st.open)search()}
+function std(g){st.std=g;$("tx_iso").classList.toggle("on",g=="ISO");$("tx_gost").classList.toggle("on",g=="GOST");$("tx_note").textContent=g=="ISO"?"Стандарт: ISO 286-1 (свыше 0 до 500 мм)":"Стандарт: ГОСТ 25347-2013 (ЕСДП, свыше 0 до 500 мм)";res()}
+function openF(o){st.open=o;$("tx_fp").style.display=o?"":"none";$("tx_ft").classList.toggle("on",o);if(o)search()}
+function view(){const b=(id,on,t)=>`<button class="b${on?" on":""}" id="${id}">${t}</button>`,h=st.isHole,E=h?["ES","EI"]:["es","ei"],di=(id,lab,v,k)=>`<div class="rw"><span id="${id}">${lab}</span><input id="${k}" type="number" step="0.001" placeholder="0.000" value="${esc(v)}"><span>мм</span></div>`;
+return`<div id="tx"><style>#tx .rw{display:flex;align-items:center;gap:8px;margin:6px 0}#tx .rw input{width:110px}#tx .rw span:first-child{flex:1;color:var(--mu);font-size:13px}#tx .g{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:8px 0;align-items:baseline}#tx .g span{color:var(--mu);font-size:13px}#tx .g b{font:600 22px ui-monospace,monospace;color:var(--ac)}#tx .ra{display:flex;justify-content:space-between;border-top:1px solid var(--bd);padding-top:8px;margin-top:4px}#tx .dw{min-height:54px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;border:1px dashed var(--bd);border-radius:8px;background:var(--bg)}#tx .dm{font-size:24px;font-weight:600}#tx .dd{display:flex;flex-direction:column;font-size:13px;line-height:1.25;color:var(--ac)}#tx .cv{position:relative;overflow:hidden;height:46px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);touch-action:pan-y;user-select:none}#tx .ct{display:flex;transition:transform .2s}#tx .ct.dr{transition:none}#tx .ci{flex:0 0 60px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:17px;cursor:pointer}#tx .ci.on{color:var(--ac);font-size:24px;font-weight:700}#tx .cl{position:absolute;top:0;bottom:0;left:50%;width:60px;margin-left:-30px;border:1px solid var(--ac);border-radius:8px;pointer-events:none}#tx .ft{margin:10px 0 4px;color:var(--mu);font-size:13px}</style>
+<div class="row" style="justify-content:flex-end">${b("tx_ft",st.open,"Подбор по отклонениям")}</div>
+<div class="c" id="tx_fp" style="cursor:auto;${st.open?"":"display:none"}"><b>Обратный подбор по отклонениям</b><div class="row">${b("tx_fsh",!h,"ВАЛ (es/ei)")}${b("tx_fho",h,"ОТВ. (ES/EI)")}</div>${di("tx_lu","ВЕРХНЕЕ ("+E[0]+")",st.up,"tx_u")}${di("tx_ll","НИЖНЕЕ ("+E[1]+")",st.lo,"tx_l")}<div class="ft">Совпадения (нажмите для подстановки):</div><div id="tx_sr"></div></div>
+<div class="c" style="cursor:auto"><b>Значение размера, мм</b><div class="g"><span>МАКС</span><b id="tx_max"></b><span>СРЕДНЕЕ</span><b id="tx_mid"></b><span>МИН</span><b id="tx_min"></b></div><div class="ra"><span class="mu">Ra (рекомендуемая)</span><b id="tx_ra"></b></div><div class="dw" id="tx_dr"></div></div>
+<div class="row">${b("tx_iso",st.std=="ISO","ISO 286-1")}${b("tx_gost",st.std=="GOST","ГОСТ 25347-2013")}</div>
+<div class="c" style="cursor:auto"><div class="rw"><span>Номинальное значение размера, мм</span><input id="tx_nom" type="number" inputmode="decimal" step="any" min="0.1" max="500" placeholder="введите размер" value="${esc(st.nomRaw)}"></div><div class="mu" id="tx_in" style="text-align:right"></div>
+<div class="ft">Основное отклонение:</div><div class="cv" id="tx_dvp"><div class="cl"></div><div class="ct" id="tx_dtr"></div></div><div class="ft">Квалитет:</div><div class="cv" id="tx_ivp"><div class="cl"></div><div class="ct" id="tx_itr"></div></div><div class="ft">Система:</div><div class="row">${b("tx_sh",!h,"ВАЛА")}${b("tx_ho",h,"ОТВЕРСТИЯ")}</div></div>
+<p class="mu" id="tx_note">${st.std=="ISO"?"Стандарт: ISO 286-1 (свыше 0 до 500 мм)":"Стандарт: ГОСТ 25347-2013 (ЕСДП, свыше 0 до 500 мм)"}</p></div>`}
+function init(){const on=(id,f)=>{const e=$(id);if(e)L(e,"click",f)};car.dev=carousel("tx_dvp","tx_dtr",DEVS,st.dev,v=>st.isHole?v.toUpperCase():v,i=>{st.dev=i;res()});car.it=carousel("tx_ivp","tx_itr",IT_LIST,st.it,v=>v,i=>{st.it=i;res()});
+L($("tx_nom"),"input",e=>{st.nomRaw=e.target.value;const v=parseFloat(e.target.value);st.nom=isNaN(v)?null:v;res();if(st.open)search()});L($("tx_u"),"input",e=>{st.up=e.target.value;search()});L($("tx_l"),"input",e=>{st.lo=e.target.value;search()});
+["tx_sh","tx_fsh"].forEach(i=>on(i,()=>sys(false)));["tx_ho","tx_fho"].forEach(i=>on(i,()=>sys(true)));on("tx_iso",()=>std("ISO"));on("tx_gost",()=>std("GOST"));on("tx_ft",()=>openF(!st.open));
+const v=parseFloat(st.nomRaw);st.nom=isNaN(v)?null:v;res();if(st.open)search();if(typeof requestAnimationFrame=="function")requestAnimationFrame(()=>{car.dev.pos();car.it.pos()})}
+if(typeof addEventListener=="function")addEventListener("resize",()=>{if(car.dev&&$("tx_dvp")){car.dev.pos();car.it.pos()}});
+return{view,init,calc,find,st,res,DEVS,IT_LIST,RA_MAP}})();
 tabs.splice(tabs.findIndex(t=>t[0]=="fit")+1,0,["tolc","Допуски"]);
-const dr15b=draw;draw=function(){dr15b();const k=(location.hash.slice(1)||"codes").split("/")[0];if(k=="tolc"){tab=k;M.innerHTML=tcView();tcUpd()}};
+const dr15b=draw;draw=function(){dr15b();const k=(location.hash.slice(1)||"codes").split("/")[0];if(k=="tolc"){tab=k;M.innerHTML=TX.view();TX.init()}};
 
 let ZT="R",ZF="LN";
 const TYPES=["проходной","канавочный","резьбовой","расточной","сверло","фреза"];
@@ -1072,7 +1206,7 @@ T("Посадка Ø40 H7/k6: переходная",()=>{const a=fitData(40,"H7/
 T("Допуск IT7 для 25 мм = 21 мкм",()=>IT[7][4]==21);
 T("Определитель посадок: система и вид",()=>{const c=[["H7/g6",0,0],["H7/h6",0,0],["H7/js6",0,1],["H7/n6",0,1],["H7/p6",0,2],["H7/s6",0,2],["G7/h6",1,0],["K7/h6",1,1],["N7/h6",1,1],["S7/h6",1,2],["F8/e7",2,0],["K7/n6",2,1],["Ø40 H8/e8",0,0]];for(const[f,s,k]of c){const r=fitKind(f);if(r.sys!==s||r.kind!==k)return f+" → "+JSON.stringify(r)}return fitKind("K7/p6").kind===null&&!!fitKind("H7").err});
 T("Пример Ø40 H7/g6: зазор 9…50 мкм",()=>{const a=fitData(40,"H7/g6");return(a.smin==9&&a.smax==50)||JSON.stringify(a)});
-T("Блок «Допуски»: размеры, Ra, подбор",()=>{const a=tcCalc(40,"h",7),b=tcCalc(40,"H",7),c=tcCalc(40,"g",6);if(!(a&&Math.abs(a.min-39.975)<1e-9&&a.max==40&&a.ra==0.8))return JSON.stringify(a);if(!(b&&Math.abs(b.max-40.025)<1e-9))return"H7";if(!(c&&c.hi==-9&&c.lo==-25))return"g6";const f=tcFind(40,0,0,-25).map(x=>x[0]+x[1]);return f.includes("h7")&&!f.includes("h6")&&tcCalc(300,"h",7)===null||JSON.stringify(f)});
+T("Блок «Допуски» (ваш калькулятор): размеры, Ra, подбор",()=>{const a=TX.calc(40,"h","7",false),b=TX.calc(40,"H","7",true),c=TX.calc(40,"g","6",false);if(!(a&&a.upper===0&&Math.abs(a.lower+0.025)<1e-9))return JSON.stringify(a);if(!(b&&Math.abs(b.upper-0.025)<1e-9&&b.lower===0))return"H7 "+JSON.stringify(b);if(!(c&&Math.abs(c.upper+0.009)<1e-9&&Math.abs(c.lower+0.025)<1e-9))return"g6 "+JSON.stringify(c);const f=TX.find(40,0,-0.025,false).map(x=>x.label);const q=(d,L,g,h,u,l)=>{const r=TX.calc(d,L,g,h);return r&&Math.abs(r.upper*1000-u)<1e-6&&Math.abs(r.lower*1000-l)<1e-6?"":L+g+"@"+d+(h?" отв.":" вал")+": "+JSON.stringify(r)},e=[q(40,"k","8",false,39,0),q(25,"p","6",false,35,22),q(2,"n","6",false,10,4),q(40,"k","7",true,7,-18),q(40,"n","7",true,-8,-33),q(40,"p","7",true,-17,-42),q(40,"m","7",true,0,-25),q(40,"k","9",true,0,-62)].filter(Boolean);return(f.includes("h7")&&TX.RA_MAP["7"]=="1.6–3.2"&&TX.calc(600,"h","7",false)===null&&!e.length)||e.join(" | ")||JSON.stringify(f)});
 T("Раздел «Допуски и посадки»: тренажёр и расчёт",()=>{FTT.q="";ftNext();return!!FTT.q&&fitView().includes("Тренажёр")});
 T("Геометрия: цилиндр Ø22",()=>near(rr("G00 X22 Z2\nG01 Z-20 F0.2\nX26",-10,24,32),11,.15));
 T("Геометрия: дуга R5",()=>near(rr("G00 X20 Z2\nG01 Z0 F0.15\nG03 X30 Z-5 R5\nZ-20\nX38",-2.5,38,25),14.33,.2));
